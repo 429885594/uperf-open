@@ -1,0 +1,14 @@
+{
+    "name": "Uperf Open",
+    "author": "uperf-open (GPL-3.0)",
+    "version": "0.1.0",
+    "versionCode": 100,
+    "features": {
+        "strict": true,
+        "pedestal": true
+    },
+    "module": "uperf_open",
+    "state": "/sdcard/Android/yc/uperf-open/cur_powermode.txt",
+    "entry": "/data/powercfg.sh",
+    "projectUrl": "local build"
+}

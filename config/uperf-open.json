@@ -1,0 +1,264 @@
+{
+  "meta": {
+    "name": "sd870 (kona) moto edge s pro — 省电兼顾流畅 v0.1",
+    "author": "uperf-open; power model & rules adapted from yc9559/uperf sdm865.json (Apache-2.0)"
+  },
+  "modules": {
+    "switcher": {
+      "userDir": "/sdcard/Android/yc/uperf-open",
+      "switchInode": "/sdcard/Android/yc/uperf-open/cur_powermode.txt",
+      "perapp": "/sdcard/Android/yc/uperf-open/perapp_powermode.txt",
+      "defaultMode": "balance",
+      "screenOffMode": "powersave",
+      "timing": {
+        "tapBoostMs": 150,
+        "tapReleaseMs": 300,
+        "tapMaxMs": 1500,
+        "touchLingerMs": 1000,
+        "flingMinMs": 300,
+        "flingMaxMs": 3000,
+        "launchMinMs": 300,
+        "launchMaxMs": 1500,
+        "launchIdleExitMs": 150,
+        "launchSlackMs": 500,
+        "heavyMaxMs": 1500,
+        "burstSlackMs": 3000,
+        "heavyLoad": 1200,
+        "idleLoad": 700
+      }
+    },
+    "log": {
+      "level": "info"
+    },
+    "screen": {
+      "backlight": [
+        "/sys/class/backlight/panel0-backlight/brightness",
+        "/sys/class/leds/lcd-backlight/brightness",
+        "/sys/class/backlight/panel1-backlight/brightness"
+      ],
+      "pollMs": 500,
+      "offDelayMs": 1500
+    },
+    "input": {
+      "enable": true,
+      "swipeThd": 0.03,
+      "holdEnterMs": 800,
+      "displayWidth": 1080,
+      "displayHeight": 2520,
+      "densityDpi": 440
+    },
+    "render": {
+      "enable": true,
+      "renderIdleMs": 200,
+      "renderRestartMs": 700,
+      "renderActiveUs": 300
+    },
+    "cpu": {
+      "restoreMaxToCpuinfo": true,
+      "selfCpus": "0-3",
+      "powerModel": [
+        { "efficiency": 115, "nr": 4, "typicalPower": 0.32, "typicalFreq": 1.8, "sweetFreq": 1.4, "plainFreq": 1.2, "freeFreq": 0.7 },
+        { "efficiency": 300, "nr": 3, "typicalPower": 1.39, "typicalFreq": 2.4, "sweetFreq": 1.8, "plainFreq": 1.0, "freeFreq": 0.7 },
+        { "efficiency": 300, "nr": 1, "typicalPower": 1.84, "typicalFreq": 2.8, "sweetFreq": 2.2, "plainFreq": 1.4, "freeFreq": 0.8 }
+      ]
+    },
+    "sysfs": {
+      "cpusetOn": {
+        "top-app": "0-7",
+        "foreground": "0-2,4-7",
+        "background": "0-2",
+        "system-background": "0-2",
+        "restricted": "0-3"
+      },
+      "cpusetOff": {
+        "top-app": "0-6",
+        "foreground": "0-3",
+        "background": "0-1",
+        "system-background": "0-1",
+        "restricted": "0-1"
+      },
+      "kernelKnobs": {
+        "/sys/module/cpu_boost/parameters/input_boost_ms": "0",
+        "/sys/module/cpu_boost/parameters/sched_boost_on_input": "0",
+        "/sys/devices/system/cpu/cpu_boost/input_boost_ms": "0",
+        "/sys/devices/system/cpu/cpu_boost/parameters/input_boost_ms": "0"
+      }
+    },
+    "sched": {
+      "enable": true,
+      "cpumask": {
+        "all": [0, 1, 2, 3, 4, 5, 6, 7],
+        "c0": [0, 1, 2, 3],
+        "c1": [4, 5, 6],
+        "c2": [7],
+        "c12": [4, 5, 6, 7]
+      },
+      "affinity": {
+        "auto":   { "idle": "",    "touch": "",   "boost": "" },
+        "norm":   { "idle": "all", "touch": "all", "boost": "all" },
+        "bg":     { "idle": "c0",  "touch": "c0", "boost": "c0" },
+        "ui":     { "idle": "all", "touch": "c1", "boost": "all" },
+        "crit":   { "idle": "all", "touch": "c1", "boost": "c12" },
+        "gtcoop": { "idle": "all", "touch": "c1", "boost": "all" },
+        "gtmain": { "idle": "all", "touch": "c2", "boost": "all" }
+      },
+      "prio": {
+        "auto": { "idle": 0,   "touch": 0,   "boost": 0 },
+        "bg":   { "idle": 130, "touch": 130, "boost": 130 },
+        "norm": { "idle": 0,   "touch": 0,   "boost": 0 },
+        "ui":   { "idle": 0,   "touch": 110, "boost": 110 }
+      },
+      "uclampMin": {
+        "ui": { "idle": 0, "touch": 160, "boost": 256 }
+      },
+      "rules": [
+        {
+          "name": "Launcher",
+          "regex": "/HOME_PACKAGE/",
+          "pinned": true,
+          "rules": [
+            { "k": "/MAIN_THREAD/", "ac": "crit", "pc": "ui" },
+            { "k": "^(RenderThread|GLThread)", "ac": "crit", "pc": "ui" },
+            { "k": "^(GPU completion|HWC release|hwui|FramePolicy|ScrollPolicy)", "ac": "bg", "pc": "auto" },
+            { "k": ".", "ac": "auto", "pc": "auto" }
+          ]
+        },
+        {
+          "name": "SurfaceFlinger",
+          "regex": "^/system/bin/surfaceflinger",
+          "pinned": true,
+          "rules": [
+            { "k": "/MAIN_THREAD/", "ac": "crit", "pc": "auto" },
+            { "k": "^(app|RenderEngine)", "ac": "crit", "pc": "auto" },
+            { "k": "^Binder:", "ac": "auto", "pc": "auto" },
+            { "k": ".", "ac": "bg", "pc": "auto" }
+          ]
+        },
+        {
+          "name": "SystemServer",
+          "regex": "^system_server$",
+          "pinned": true,
+          "rules": [
+            { "k": "^(TaskSnapshot|Greezer|CachedApp|SystemPressure|SensorService)|[Mm]emory", "ac": "bg", "pc": "auto" },
+            { "k": ".", "ac": "auto", "pc": "auto" }
+          ]
+        },
+        {
+          "name": "SystemUI",
+          "regex": "^com\\.android\\.systemui$",
+          "pinned": true,
+          "rules": [
+            { "k": "^(Jit thread pool|HeapTaskDaemon|FinalizerDaemon|ReferenceQueueD)", "ac": "bg", "pc": "auto" },
+            { "k": ".", "ac": "auto", "pc": "auto" }
+          ]
+        },
+        {
+          "name": "MediaProvider",
+          "regex": "^com\\.(google\\.)?android\\.providers\\.media",
+          "pinned": true,
+          "rules": [ { "k": ".", "ac": "bg", "pc": "bg" } ]
+        },
+        {
+          "name": "Memory reclaim",
+          "regex": "^(kswapd|kcompactd|swapd|compactd)",
+          "pinned": true,
+          "rules": [ { "k": ".", "ac": "bg", "pc": "auto" } ]
+        },
+        {
+          "name": "Other system processes",
+          "regex": "^(/system|/vendor|/apex|magiskd|zygiskd)|@|-service$|^com\\.android\\.phone$",
+          "pinned": false,
+          "rules": [ { "k": ".", "ac": "auto", "pc": "auto" } ]
+        },
+        {
+          "name": "App co-process",
+          "regex": "[.].+:",
+          "pinned": false,
+          "rules": [
+            { "k": "^(Jit thread pool|HeapTaskDaemon|FinalizerDaemon|ReferenceQueueD)", "ac": "bg", "pc": "auto" },
+            { "k": ".", "ac": "auto", "pc": "auto" }
+          ]
+        },
+        {
+          "name": "Default rule (top-app)",
+          "regex": ".",
+          "pinned": false,
+          "rules": [
+            { "k": "/MAIN_THREAD/", "ac": "ui", "pc": "ui" },
+            { "k": "^(UnityMain|UnityGfx|RenderThread |GameThread|MainThread-UE4)", "ac": "gtmain", "pc": "auto" },
+            { "k": "^(Unity|Worker Thread|TaskGraph|RHIThread|GLThread|Thread-|Job.Worker)", "ac": "gtcoop", "pc": "auto" },
+            { "k": "^(RenderThread|JNISurfaceText|IJK_External_Re)|[Aa]nim|([.]raster|[.]ui)$", "ac": "ui", "pc": "ui" },
+            { "k": "^(Chrome_InProc|CrRendererMain|CrGpuMain|CompositorTile)", "ac": "norm", "pc": "auto" },
+            { "k": "^(Viz|Chrome_|Compositor)|[Vv]sync", "ac": "ui", "pc": "auto" },
+            { "k": "^(OkHttp|Okio|Ysa|Xqa|Rx|APM|TVKDL-|tp-|cgi-|ODCP-|Bugly|xlog_|Jit thread pool|HeapTaskDaemon|FinalizerDaemon|ReferenceQueueD)", "ac": "bg", "pc": "bg" },
+            { "k": "^(xg_vip_service|Profile|SearchDaemon|default_matrix|FrameDecoder|FrameSeq)", "ac": "bg", "pc": "bg" },
+            { "k": "^(MSF|mars|[Pp]ush|Analytics|Firebase|tt_pangle|Tinker|Report|Statistic|Beacon|log-|Matrix|Crash|Sentry|Umeng|umeng)", "ac": "bg", "pc": "bg" },
+            { "k": "^(GPU completion|HWC release|hwui|FramePolicy|ScrollPolicy)", "ac": "bg", "pc": "auto" },
+            { "k": "^(JS|libweexjsb|WeexJsBridge|mqt_native|mqt_js|JavaScriptTh)", "ac": "norm", "pc": "auto" },
+            { "k": ".", "ac": "auto", "pc": "auto" }
+          ]
+        }
+      ]
+    }
+  },
+  "initials": {
+    "cpu": {
+      "sampleMs": 40,
+      "margin": 0.2,
+      "lowLoadMargin": 0.2,
+      "downDelayMs": 100,
+      "floor": "min",
+      "ceil": "max",
+      "slowLimitPower": 3.0,
+      "fastLimitPower": 6.0,
+      "fastLimitCapacity": 10.0,
+      "recoverScale": 0.3,
+      "limitEfficiency": false,
+      "sustainMs": 1000,
+      "capMin": "free",
+      "burst": 0.0
+    }
+  },
+  "presets": {
+    "balance": {
+      "*":         { "margin": 0.15, "lowLoadMargin": 0.25, "downDelayMs": 250, "slowLimitPower": 1.6, "fastLimitPower": 2.2, "fastLimitCapacity": 10.0, "recoverScale": 0.3 },
+      "screenoff": { "sampleMs": 0, "floor": "min", "ceil": ["plain", "plain", "free"], "scene": "idle" },
+      "idle":      { "sampleMs": 80, "downDelayMs": 120, "limitEfficiency": true, "sustainMs": 1000, "ceil": ["max", "typical", "typical"], "scene": "idle" },
+      "touch":     { "sampleMs": 40, "floor": "min", "capMin": "plain", "ceil": ["max", "max", "typical"], "scene": "touch" },
+      "tap":       { "sampleMs": 20, "margin": 0.4, "downDelayMs": 200, "floor": ["sweet", "sweet", "plain"], "ceil": "max", "slowLimitPower": 2.5, "fastLimitPower": 4.0, "scene": "touch" },
+      "swipe":     { "sampleMs": 20, "margin": 0.5, "floor": ["plain", "plain", "free"], "capMin": "sweet", "ceil": ["max", "max", "typical"], "slowLimitPower": 2.0, "fastLimitPower": 3.0, "scene": "touch" },
+      "launch":    { "sampleMs": 20, "margin": 0.35, "downDelayMs": 0, "floor": ["sweet", "sweet", "sweet"], "ceil": "max", "slowLimitPower": 2.5, "fastLimitPower": 4.5, "fastLimitCapacity": 8.0, "recoverScale": 0.1, "scene": "boost" },
+      "heavy":     { "floor": ["sweet", 2.0, "sweet"], "margin": 0.3 }
+    },
+    "powersave": {
+      "*":         { "margin": 0.1, "lowLoadMargin": 0.2, "downDelayMs": 400, "slowLimitPower": 1.0, "fastLimitPower": 1.5, "fastLimitCapacity": 4.0, "recoverScale": 0.3 },
+      "screenoff": { "sampleMs": 0, "floor": "min", "ceil": ["plain", "free", "free"], "scene": "idle" },
+      "idle":      { "sampleMs": 100, "downDelayMs": 80, "limitEfficiency": true, "sustainMs": 1500, "ceil": ["sweet", "sweet", "plain"], "scene": "idle" },
+      "touch":     { "sampleMs": 40, "ceil": ["max", "typical", "sweet"], "scene": "touch" },
+      "tap":       { "sampleMs": 25, "margin": 0.3, "floor": ["plain", "plain", "free"], "ceil": ["max", "typical", "typical"], "slowLimitPower": 1.5, "fastLimitPower": 2.5, "scene": "touch" },
+      "swipe":     { "sampleMs": 25, "margin": 0.4, "floor": ["free", "free", "min"], "ceil": ["max", "typical", "sweet"], "scene": "touch" },
+      "launch":    { "sampleMs": 25, "margin": 0.3, "downDelayMs": 0, "floor": ["sweet", "plain", "plain"], "ceil": ["max", "typical", "typical"], "slowLimitPower": 1.5, "fastLimitPower": 2.5, "fastLimitCapacity": 4.0, "recoverScale": 0.1, "scene": "boost" },
+      "heavy":     { "floor": ["sweet", "sweet", "plain"] }
+    },
+    "performance": {
+      "*":         { "margin": 0.3, "lowLoadMargin": 0.3, "downDelayMs": 300, "slowLimitPower": 4.0, "fastLimitPower": 10.0, "fastLimitCapacity": 360.0, "recoverScale": 0.5 },
+      "screenoff": { "sampleMs": 0, "floor": "min", "ceil": ["typical", "plain", "plain"], "scene": "idle" },
+      "idle":      { "sampleMs": 40, "ceil": "max", "scene": "idle" },
+      "touch":     { "sampleMs": 20, "floor": ["plain", "plain", "plain"], "scene": "touch" },
+      "tap":       { "sampleMs": 20, "margin": 0.6, "floor": ["sweet", "typical", "sweet"], "scene": "touch" },
+      "swipe":     { "sampleMs": 20, "margin": 0.6, "floor": ["sweet", "sweet", "plain"], "scene": "touch" },
+      "launch":    { "sampleMs": 20, "margin": 0.5, "downDelayMs": 0, "floor": ["typical", "typical", "typical"], "scene": "boost" },
+      "heavy":     { "floor": ["typical", "typical", "typical"] }
+    },
+    "fast": {
+      "*":         { "margin": 0.4, "lowLoadMargin": 0.25, "downDelayMs": 300, "slowLimitPower": 3.0, "fastLimitPower": 3.0, "fastLimitCapacity": 0.0, "recoverScale": 0.3 },
+      "screenoff": { "sampleMs": 0, "floor": "min", "ceil": ["plain", "plain", "free"], "scene": "idle" },
+      "idle":      { "sampleMs": 20, "floor": ["plain", "plain", "free"], "ceil": ["max", "typical", "typical"], "scene": "touch" },
+      "touch":     { "sampleMs": 20, "floor": ["plain", "plain", "plain"], "ceil": ["max", "typical", "typical"], "scene": "touch" },
+      "tap":       { "sampleMs": 20, "floor": ["sweet", "sweet", "sweet"], "ceil": ["max", "max", "typical"], "scene": "touch" },
+      "swipe":     { "sampleMs": 20, "floor": ["sweet", "sweet", "plain"], "ceil": ["max", "max", "typical"], "scene": "touch" },
+      "launch":    { "sampleMs": 20, "downDelayMs": 0, "floor": ["sweet", "typical", "sweet"], "ceil": "max", "slowLimitPower": 4.0, "fastLimitPower": 6.0, "fastLimitCapacity": 8.0, "scene": "boost" },
+      "heavy":     { "floor": ["sweet", "typical", "sweet"] }
+    }
+  }
+}

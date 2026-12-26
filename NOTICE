@@ -1,0 +1,58 @@
+uperf-open
+Copyright (C) 2026 uperf-open contributors
+Licensed under the GNU General Public License v3.0 or later (see LICENSE).
+
+This project was written from scratch. No binary or source code of the
+closed-source uperf core was used. It borrows design ideas, configuration
+data and interfaces from the projects below.
+
+1. yc9559/uperf — https://github.com/yc9559/uperf — Apache License 2.0
+   Copyright (C) 2021-2022 Matt Yang
+   Used: the overall design described in its README (touch/tap/swipe hints,
+   heavy-load tracking with burst slack, render-end early exit, UX thread
+   affinity, cpuset-based app switch detection, screen-off standby), the
+   SD865/870 power model numbers (efficiency/typicalPower/typicalFreq/
+   sweetFreq/plainFreq/freeFreq), the thread regex rule table and affinity /
+   priority class layout, the cpuset values, the preset structure
+   ("*" + per-hint overrides) and parameter names (margin, latencyTime,
+   slow/fastLimitPower, fastLimitCapacity, fastLimitRecoverScale,
+   limitEfficiency, burst), the powercfg.sh / powercfg.json interface for
+   Scene and the perapp_powermode.txt format, the platform detection idea
+   (ro.board.platform = kona). These were adapted into config/uperf-open.json
+   and the Magisk scripts. A copy of the Apache-2.0 license is in
+   docs/uperf-LICENSE-Apache-2.0.txt.
+
+2. shadow3aaa/fas-rs — https://github.com/shadow3aaa/fas-rs — GPL-3.0
+   Ideas: four-mode interface plugged into Scene, mode node watched for
+   changes, frame/render-aware control philosophy. No code copied.
+
+3. imacte/yumi — https://github.com/imacte/yumi — GPL-3.0
+   Ideas: CPU Load Governor shape (load-dependent headroom, separate up/down
+   behaviour, rate-limited lowering), monitor/scheduler split with an event
+   loop, top-app cgroup based foreground detection, screen-off "doze" caps,
+   release/restore of the original governor range when control stops,
+   config hot reload. No code copied (yumi relies on eBPF, which this project
+   deliberately avoids for kernel 4.19).
+
+4. MoWei-2077/MW_CpuTurboScheduler — https://github.com/MoWei-2077/MW_CpuTurboScheduler — GPL-3.0
+   Ideas: per-mode JSON config with cpuset section, launch boost on app
+   switch, log levels, Scene compatibility notes. No code copied.
+
+5. QGhostQ555/G_CTS — https://github.com/QGhostQ555/G_CTS — GPL-3.0
+   Ideas: snapshot original sysfs values before taking over and restore them
+   on stop / crash / uninstall; never disable vendor thermal; watchdog with
+   restore-then-backoff; screen-off powersave. No code copied.
+
+6. chenzyadb/CuprumTurbo-Scheduler — https://github.com/chenzyadb/CuprumTurbo-Scheduler — BSD-3-Clause
+   Ideas: a small native C++ daemon that needs no system file changes and no
+   process injection. No code copied.
+
+7. AOSP (Apache-2.0)
+   - libperfmgr / PowerHAL concepts: interaction / launch hints with
+     durations.
+   - OverScroller.java spline fling constants (INFLEXION 0.35, FRICTION
+     0.015, DECELERATION_RATE ln(0.78)/ln(0.9), physical coefficient), used to
+     estimate fling duration from the end velocity.
+
+8. Magisk module template (META-INF update-binary) — topjohnwu/Magisk, the
+   standard public module installer stub.

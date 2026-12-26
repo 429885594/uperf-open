@@ -1,0 +1,8 @@
+# uperf-open 分应用性能模式 (格式与 uperf perapp_powermode.txt 相同)
+# 仅当 cur_powermode.txt 为 auto 时生效
+# 每行: 包名 模式      模式可选 powersave / balance / performance / fast
+# '-' 熄屏规则   '*' 默认规则
+com.miHoYo.Yuanshen fast
+com.tencent.tmgp.sgame balance
+- powersave
+* balance
