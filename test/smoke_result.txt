@@ -3,15 +3,15 @@ RUN: /workspace/work/uperf-open/build/uperf-open -c /workspace/work/uperf-open/t
 [test  2.88s] swipe + fling (render 600ms)
 [test  4.81s] heavy load while touching
 [test  6.31s] app switch -> com.example.news (load 0.8 for 0.5s)
-[test  8.02s] app switch -> com.miHoYo.Yuanshen (perapp: fast)
+[test  8.03s] app switch -> com.miHoYo.Yuanshen (perapp: fast)
 [test  9.03s] Scene writes powersave to cur_powermode.txt
-[test 10.03s] back to auto
+[test 10.04s] back to auto
 [test 10.64s] screen off (brightness 0)
-[test 13.85s] while off: cpusets={'top-app': '0-6', 'foreground': '0-3', 'background': '0-1', 'system-background': '0-1', 'restricted': '0-1'} caps={0: '1171200', 4: '710400', 7: '844800'}
-[test 13.85s] screen on
-[test 15.45s] hot reload: edit config (tap margin)
-[test 16.27s] broken config must be rejected
-[test 19.06s] daemon exited rc=0
+[test 13.86s] while off: cpusets={'top-app': '0-6', 'foreground': '0-3', 'background': '0-1', 'system-background': '0-1', 'restricted': '0-1'} caps={0: '1171200', 4: '710400', 7: '844800'}
+[test 13.86s] screen on
+[test 15.47s] hot reload: edit config (tap margin)
+[test 16.28s] broken config must be rejected
+[test 19.04s] daemon exited rc=0
 
 ==== smoke test results ====
 PASS touchscreen forced device opened
@@ -44,5 +44,5 @@ PASS thread rules: UnityMain -> gtmain (prime on touch)
 PASS thread rules: launcher main -> crit (pinned)
 PASS thread rules: kswapd -> little cores
 PASS clean exit
-sysfs writes logged: 263; log lines: 1138; daemon CPU time 208 ms over ~19 s (debug logging on)
+sysfs writes logged: 311; log lines: 1153; daemon CPU time 202 ms over ~19 s (debug logging on)
 RESULT: ALL PASS

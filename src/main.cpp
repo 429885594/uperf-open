@@ -34,7 +34,10 @@ Logger g_log;
 
 using namespace uo;
 
-static const char* kVersion = "0.1.0";
+#ifndef UO_STATS_MS
+#define UO_STATS_MS 600000
+#endif
+static const char* kVersion = "0.2.0";
 
 // ============================================================================
 // Sysfs writer with snapshot / restore / dedup
@@ -941,6 +944,15 @@ private:
     int64_t nextSample_ = 0, lastSample_ = 0;
     double sysLoad_ = 0;
     int64_t startedAt_ = 0;
+    // --- stats / diagnostics (v0.2) ---
+    int64_t stMs_[S_COUNT] = {};
+    int64_t lastStateAt_ = 0, nextStats_ = 0, nextOvCheck_ = 0, lastOvLog_ = 0, statsSince_ = 0;
+    long loops_ = 0;
+    int ovMin_ = 0, ovMax_ = 0, boosts_ = 0;
+    std::vector<std::vector<std::pair<long, long long>>> tis_;
+    long long selfTicks_ = 0;
+    void statsTick(int64_t now);
+    static std::vector<std::pair<long, long long>> readTis(const std::string& dir);
 };
 
 std::string Daemon::realUserPath(const std::string& p) const {
@@ -1229,6 +1241,9 @@ void Daemon::refresh(int64_t now, bool forceSample) {
         if (ns != state_) {
             LOGD("state: %s -> %s [%s]", kStateNames[state_], kStateNames[ns], curMode_.c_str());
             bool scr = (ns == S_SCREENOFF) != (state_ == S_SCREENOFF);
+            if (lastStateAt_) stMs_[state_] += now - lastStateAt_;
+            lastStateAt_ = now;
+            if (ns == S_TAP || ns == S_LAUNCH || ns == S_HEAVY) boosts_++;
             state_ = ns;
             if (scr) applyCpusets();
         }
@@ -1375,6 +1390,94 @@ void Daemon::pollScreen(int64_t now) {
 }
 
 // ---------------------------------------------------------------------------
+
+std::vector<std::pair<long, long long>> Daemon::readTis(const std::string& dir) {
+    std::vector<std::pair<long, long long>> v;
+    std::string t;
+    if (!readFile(dir + "/stats/time_in_state", t)) return v;
+    for (auto& ln : split(t, "\n")) {
+        auto f = split(ln);
+        if (f.size() >= 2) v.push_back({atol(f[0].c_str()), atoll(f[1].c_str())});
+    }
+    return v;
+}
+
+static long long readSelfTicks() {
+    std::string st;
+    if (!readFile("/proc/self/stat", st)) return 0;
+    size_t r = st.rfind(')');
+    if (r == std::string::npos) return 0;
+    auto f = split(st.substr(r + 2));
+    if (f.size() < 13) return 0;
+    return atoll(f[11].c_str()) + atoll(f[12].c_str());  // utime + stime
+}
+
+void Daemon::statsTick(int64_t now) {
+    auto& C = clusters_;
+    if (!statsSince_) {
+        statsSince_ = now;
+        lastStateAt_ = now;
+        nextStats_ = now + UO_STATS_MS;
+        nextOvCheck_ = now + 5000;
+        tis_.clear();
+        for (auto& c : C) tis_.push_back(readTis(c.dir));
+        selfTicks_ = readSelfTicks();
+        return;
+    }
+    // external writers: perfhal raising min, thermal lowering max (screen on only)
+    if (now >= nextOvCheck_) {
+        nextOvCheck_ = now + 5000;
+        if (screenOn_) {
+            for (auto& c : C) {
+                long mn = readLL(c.dir + "/scaling_min_freq", -1), mx = readLL(c.dir + "/scaling_max_freq", -1);
+                bool om = mn > 0 && c.wMin > 0 && mn != c.wMin, oM = mx > 0 && c.wMax > 0 && mx < c.wMax;
+                if (om) ovMin_++;
+                if (oM) ovMax_++;
+                if ((om || oM) && now - lastOvLog_ > 60000) {
+                    lastOvLog_ = now;
+                    LOGI("extern: policy%d min %ld(ours %ld) max %ld(ours %ld) — %s", c.id, mn / 1000, c.wMin / 1000, mx / 1000,
+                         c.wMax / 1000, om ? "min raised by another writer (perfhal?)" : "max capped (thermal?)");
+                }
+            }
+        }
+    }
+    if (now < nextStats_) return;
+    nextStats_ = now + UO_STATS_MS;
+    stMs_[state_] += now - lastStateAt_;
+    lastStateAt_ = now;
+    int64_t span = now - statsSince_;
+    char buf[512];
+    int o = 0;
+    for (int s = 0; s < S_COUNT; s++)
+        if (stMs_[s] > 0) o += snprintf(buf + o, sizeof(buf) - o, " %s=%.0f%%", kStateNames[s], 100.0 * stMs_[s] / std::max<int64_t>(span, 1));
+    long long self = readSelfTicks();
+    LOGI("stats %llds: states%s | boosts=%d loops=%ld self-cpu=%.2fs extern(min=%d max=%d)", (long long)(span / 1000), buf, boosts_,
+         loops_, (self - selfTicks_) / 100.0, ovMin_, ovMax_);
+    o = 0;
+    for (size_t i = 0; i < C.size() && i < tis_.size(); i++) {
+        auto cur = readTis(C[i].dir);
+        long long tot = 0;
+        double fw = 0, hi = 0;
+        long top = C[i].opps.back();
+        for (auto& e : cur) {
+            long long prev = 0;
+            for (auto& q : tis_[i])
+                if (q.first == e.first) prev = q.second;
+            long long d = std::max(0LL, e.second - prev);
+            tot += d;
+            fw += (double)d * e.first;
+            if (e.first >= top * 0.8) hi += d;
+        }
+        if (tot > 0) o += snprintf(buf + o, sizeof(buf) - o, " policy%d avg=%.0fMHz hi=%.0f%%", C[i].id, fw / tot / 1000, 100.0 * hi / tot);
+        tis_[i] = cur;
+    }
+    if (o) LOGI("stats freq:%s", buf);
+    for (auto& v : stMs_) v = 0;
+    boosts_ = 0; loops_ = 0; ovMin_ = ovMax_ = 0;
+    statsSince_ = now;
+    selfTicks_ = self;
+}
+
 int Daemon::run() {
     startedAt_ = nowMs();
     cfgPath_ = args_.config;
@@ -1515,6 +1618,7 @@ int Daemon::run() {
     while (!g_stop) {
         now = nowMs();
         int64_t next = std::min({nextSample_, nextScreenPoll_, nextFileCheck_, nextPinnedScan_});
+        if (screenOn_ && nextOvCheck_ > 0) next = std::min(next, std::max(nextOvCheck_, now + 1000));
         if (topPendingAt_ >= 0) next = std::min(next, topPendingAt_);
         if (topSecondAt_ >= 0) next = std::min(next, topSecondAt_);
         for (auto t : topRescanAt_)
@@ -1596,6 +1700,8 @@ int Daemon::run() {
         if (now >= nextScreenPoll_) pollScreen(now);
         if (now >= nextFileCheck_) checkUserFiles(now);
         refresh(now, false);
+        loops_++;
+        statsTick(now);
         fs_.persist();
         if (args_.runFor > 0 && now - startedAt_ >= args_.runFor * 1000LL) {
             LOGI("run-for elapsed");

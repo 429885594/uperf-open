@@ -1,6 +1,6 @@
 {
   "meta": {
-    "name": "sd870 (kona) moto edge s pro — 省电兼顾流畅 v0.1",
+    "name": "sd870 (kona) moto edge s pro — 省电兼顾流畅 v0.2",
     "author": "uperf-open; power model & rules adapted from yc9559/uperf sdm865.json (Apache-2.0)"
   },
   "modules": {
@@ -37,7 +37,7 @@
         "/sys/class/backlight/panel1-backlight/brightness"
       ],
       "pollMs": 500,
-      "offDelayMs": 1500
+      "offDelayMs": 1000
     },
     "input": {
       "enable": true,
@@ -223,12 +223,12 @@
     "balance": {
       "*":         { "margin": 0.15, "lowLoadMargin": 0.25, "downDelayMs": 250, "slowLimitPower": 1.6, "fastLimitPower": 2.2, "fastLimitCapacity": 10.0, "recoverScale": 0.3 },
       "screenoff": { "sampleMs": 0, "floor": "min", "ceil": ["plain", "plain", "free"], "scene": "idle" },
-      "idle":      { "sampleMs": 80, "downDelayMs": 120, "limitEfficiency": true, "sustainMs": 1000, "ceil": ["max", "typical", "typical"], "scene": "idle" },
-      "touch":     { "sampleMs": 40, "floor": "min", "capMin": "plain", "ceil": ["max", "max", "typical"], "scene": "touch" },
+      "idle":      { "sampleMs": 80, "downDelayMs": 120, "limitEfficiency": true, "sustainMs": 1000, "ceil": ["max", "sweet", "sweet"], "scene": "idle" },
+      "touch":     { "sampleMs": 40, "floor": "min", "capMin": "plain", "ceil": ["max", "typical", "sweet"], "scene": "touch" },
       "tap":       { "sampleMs": 20, "margin": 0.4, "downDelayMs": 200, "floor": ["sweet", "sweet", "plain"], "ceil": "max", "slowLimitPower": 2.5, "fastLimitPower": 4.0, "scene": "touch" },
       "swipe":     { "sampleMs": 20, "margin": 0.5, "floor": ["plain", "plain", "free"], "capMin": "sweet", "ceil": ["max", "max", "typical"], "slowLimitPower": 2.0, "fastLimitPower": 3.0, "scene": "touch" },
       "launch":    { "sampleMs": 20, "margin": 0.35, "downDelayMs": 0, "floor": ["sweet", "sweet", "sweet"], "ceil": "max", "slowLimitPower": 2.5, "fastLimitPower": 4.5, "fastLimitCapacity": 8.0, "recoverScale": 0.1, "scene": "boost" },
-      "heavy":     { "floor": ["sweet", 2.0, "sweet"], "margin": 0.3 }
+      "heavy":     { "floor": ["sweet", "sweet", "plain"], "margin": 0.3 }
     },
     "powersave": {
       "*":         { "margin": 0.1, "lowLoadMargin": 0.2, "downDelayMs": 400, "slowLimitPower": 1.0, "fastLimitPower": 1.5, "fastLimitCapacity": 4.0, "recoverScale": 0.3 },
