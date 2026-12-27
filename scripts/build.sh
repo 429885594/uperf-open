@@ -3,7 +3,9 @@
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 W=${W:-$HOME/w}; mkdir -p "$W"; cd "$W"
-KCOMMIT=4dae1f338d4a69e643cbd83a993fc5d098d4e460
+# tag MMI-S1RAA32.54-37-4 = 4dae1f33 adds "fuse: Porting fuse passthrough" which the stock (Jun 2022) kernel does NOT have
+# (stock fuse_* GPL export CRCs differ, no passthrough strings in stock Image) -> build its parent.
+KCOMMIT=7006fb9a2ac46c6bb7758e4c426cbcacd548d7eb
 KSU_REF=${KSU_REF:-aff55cb161b41be6668079b32db9b8609c7640fa}   # KernelSU-Next 'legacy' branch
 OUTDIR=${OUTDIR:-$GITHUB_WORKSPACE/out-artifacts}; mkdir -p "$OUTDIR"
 
