@@ -21,6 +21,14 @@ if [ ! -f k/Makefile ]; then
   mkdir -p k
   curl -fsSL --retry 5 "https://codeload.github.com/MotorolaMobilityLLC/kernel-msm/tar.gz/$KCOMMIT" | tar xz -C k --strip-components=1
 fi
+# Qualcomm techpacks built into the stock Image (display/SDE, camera, video) live in separate MMI repos
+for tp in display camera video; do
+  if [ ! -f k/techpack/$tp/Makefile ]; then
+    mkdir -p k/techpack/$tp
+    curl -fsSL --retry 5 "https://codeload.github.com/MotorolaMobilityLLC/kernel-msm-techpack-$tp/tar.gz/refs/tags/MMI-S1RAA32.54-37-4" | tar xz -C k/techpack/$tp --strip-components=1
+  fi
+done
+ls k/techpack
 if [ ! -d k/KernelSU-Next/.git ]; then
   git clone https://github.com/KernelSU-Next/KernelSU-Next k/KernelSU-Next
 fi
