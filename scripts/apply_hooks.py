@@ -204,4 +204,50 @@ struct seccomp {
 	int mode;
 	struct seccomp_filter *filter;
 };""")
+
+# 8. Pre-apply KSU-Next's path_umount backport (its Kbuild seds fs/namespace.c at
+# parse time, which races with fs/ being compiled first under -j -> undefined
+# path_umount at link). Not exported, so no CRC impact.
+patch("fs/namespace.c",
+"""static bool is_mnt_ns_file(struct dentry *dentry)
+{""",
+"""static int can_umount(const struct path *path, int flags)
+{
+	struct mount *mnt = real_mount(path->mnt);
+
+	if (flags & ~(MNT_FORCE | MNT_DETACH | MNT_EXPIRE | UMOUNT_NOFOLLOW))
+		return -EINVAL;
+	if (!may_mount())
+		return -EPERM;
+	if (path->dentry != path->mnt->mnt_root)
+		return -EINVAL;
+	if (!check_mnt(mnt))
+		return -EINVAL;
+	if (mnt->mnt.mnt_flags & MNT_LOCKED)
+		return -EINVAL;
+	if (flags & MNT_FORCE && !capable(CAP_SYS_ADMIN))
+		return -EPERM;
+	return 0;
+}
+
+int path_umount(struct path *path, int flags)
+{
+	struct mount *mnt = real_mount(path->mnt);
+	int ret;
+
+	ret = can_umount(path, flags);
+	if (!ret)
+		ret = do_umount(mnt, flags);
+
+	/* we mustn't call path_put() as that would clear mnt_expiry_mark */
+	dput(path->dentry);
+	mntput_no_expire(mnt);
+	return ret;
+}
+
+static bool is_mnt_ns_file(struct dentry *dentry)
+{""")
+patch("fs/internal.h",
+"extern void __init mnt_init(void);\n",
+"extern void __init mnt_init(void);\nint path_umount(struct path *path, int flags);\n")
 print("[hooks] all done")
