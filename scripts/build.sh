@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Build pstar (Motorola edge s pro, kona, MMI-S1RAA32.54-37-4) kernel Image with KernelSU-Next legacy (manual hooks).
 set -euo pipefail
-W=${W:-$HOME/w}; mkdir -p "$W"; cd "$W"
 HERE=$(cd "$(dirname "$0")" && pwd)
+W=${W:-$HOME/w}; mkdir -p "$W"; cd "$W"
 KCOMMIT=4dae1f338d4a69e643cbd83a993fc5d098d4e460
 KSU_REF=${KSU_REF:-aff55cb161b41be6668079b32db9b8609c7640fa}   # KernelSU-Next 'legacy' branch
 OUTDIR=${OUTDIR:-$GITHUB_WORKSPACE/out-artifacts}; mkdir -p "$OUTDIR"
