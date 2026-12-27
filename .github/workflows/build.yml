@@ -1,0 +1,32 @@
+name: pstar-ksu-kernel
+on:
+  push:
+    branches: [pstar-ksu-kernel]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL /usr/local/share/boost || true
+          df -h /
+      - name: Deps
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q bc bison flex libssl-dev libelf-dev cpio lz4 python2 python3 git curl kmod
+          sudo ln -sf /usr/bin/python2 /usr/bin/python || true
+      - name: Build
+        env:
+          W: /home/runner/w
+          OUTDIR: ${{ github.workspace }}/out-artifacts
+        run: bash scripts/build.sh
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pstar-ksu-kernel
+          path: out-artifacts/
+          retention-days: 7
