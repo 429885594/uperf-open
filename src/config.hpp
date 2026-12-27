@@ -115,6 +115,7 @@ struct Config {
     // cpu
     std::vector<ClusterModel> model;
     bool restoreMaxToCpuinfo = true;
+    bool reassertIdle = true;
     std::string selfCpus = "0-3";
     // sysfs
     std::vector<std::pair<std::string, std::string>> cpusetOn, cpusetOff;  // group, cpus
@@ -277,6 +278,7 @@ inline Config loadConfig(const std::string& text, const std::string& homePackage
         c.model.push_back(cm);
     }
     c.restoreMaxToCpuinfo = cpu["restoreMaxToCpuinfo"].boolean(true);
+    c.reassertIdle = cpu["reassertIdle"].boolean(true);
     c.selfCpus = cpu["selfCpus"].str(c.selfCpus);
 
     const auto& sy = m["sysfs"];

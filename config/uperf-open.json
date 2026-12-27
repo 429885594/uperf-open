@@ -1,6 +1,6 @@
 {
   "meta": {
-    "name": "sd870 (kona) moto edge s pro — 省电兼顾流畅 v0.2",
+    "name": "sd870 (kona) moto edge s pro — 省电兼顾流畅 v0.3",
     "author": "uperf-open; power model & rules adapted from yc9559/uperf sdm865.json (Apache-2.0)"
   },
   "modules": {
@@ -55,6 +55,7 @@
     },
     "cpu": {
       "restoreMaxToCpuinfo": true,
+      "reassertIdle": true,
       "selfCpus": "0-3",
       "powerModel": [
         { "efficiency": 115, "nr": 4, "typicalPower": 0.32, "typicalFreq": 1.8, "sweetFreq": 1.4, "plainFreq": 1.2, "freeFreq": 0.7 },
@@ -81,7 +82,17 @@
         "/sys/module/cpu_boost/parameters/input_boost_ms": "0",
         "/sys/module/cpu_boost/parameters/sched_boost_on_input": "0",
         "/sys/devices/system/cpu/cpu_boost/input_boost_ms": "0",
-        "/sys/devices/system/cpu/cpu_boost/parameters/input_boost_ms": "0"
+        "/sys/devices/system/cpu/cpu_boost/parameters/input_boost_ms": "0",
+        "/sys/devices/system/cpu/cpufreq/policy0/schedutil/pl": "0",
+        "/sys/devices/system/cpu/cpufreq/policy0/schedutil/hispeed_load": "95",
+        "/sys/devices/system/cpu/cpufreq/policy4/schedutil/pl": "0",
+        "/sys/devices/system/cpu/cpufreq/policy4/schedutil/hispeed_load": "95",
+        "/sys/devices/system/cpu/cpufreq/policy4/schedutil/rtg_boost_freq": "0",
+        "/sys/devices/system/cpu/cpufreq/policy7/schedutil/pl": "0",
+        "/sys/devices/system/cpu/cpufreq/policy7/schedutil/hispeed_load": "95",
+        "/sys/devices/system/cpu/cpufreq/policy7/schedutil/rtg_boost_freq": "0",
+        "/proc/sys/kernel/sched_boost": "0",
+        "/sys/devices/system/cpu/cpu_boost/powerkey_input_boost_ms": "0"
       }
     },
     "sched": {
@@ -223,7 +234,7 @@
     "balance": {
       "*":         { "margin": 0.15, "lowLoadMargin": 0.25, "downDelayMs": 250, "slowLimitPower": 1.6, "fastLimitPower": 2.2, "fastLimitCapacity": 10.0, "recoverScale": 0.3 },
       "screenoff": { "sampleMs": 0, "floor": "min", "ceil": ["plain", "plain", "free"], "scene": "idle" },
-      "idle":      { "sampleMs": 80, "downDelayMs": 120, "limitEfficiency": true, "sustainMs": 1000, "ceil": ["max", "sweet", "sweet"], "scene": "idle" },
+      "idle":      { "sampleMs": 80, "downDelayMs": 120, "limitEfficiency": true, "sustainMs": 1000, "ceil": ["max", "sweet", "plain"], "scene": "idle" },
       "touch":     { "sampleMs": 40, "floor": "min", "capMin": "plain", "ceil": ["max", "typical", "sweet"], "scene": "touch" },
       "tap":       { "sampleMs": 20, "margin": 0.4, "downDelayMs": 200, "floor": ["sweet", "sweet", "plain"], "ceil": "max", "slowLimitPower": 2.5, "fastLimitPower": 4.0, "scene": "touch" },
       "swipe":     { "sampleMs": 20, "margin": 0.5, "floor": ["plain", "plain", "free"], "capMin": "sweet", "ceil": ["max", "max", "typical"], "slowLimitPower": 2.0, "fastLimitPower": 3.0, "scene": "touch" },

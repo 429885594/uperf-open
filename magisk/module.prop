@@ -1,6 +1,6 @@
 id=uperf_open
 name=Uperf Open (SD870 省电流畅)
-version=v0.2.0
-versionCode=202612272
+version=v0.3.0
+versionCode=202612273
 author=uperf-open (GPL-3.0)
 description=开源用户态性能控制器，替代闭源 uperf 核心。仅适配 Motorola edge s pro / 骁龙870(kona)。默认 balance=省电兼顾流畅；Scene 可切换 powersave/balance/performance/fast。配置与日志: /sdcard/Android/yc/uperf-open/
