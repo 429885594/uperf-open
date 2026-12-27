@@ -37,7 +37,7 @@ using namespace uo;
 #ifndef UO_STATS_MS
 #define UO_STATS_MS 600000
 #endif
-static const char* kVersion = "0.3.0";
+static const char* kVersion = "0.2.0";
 
 // ============================================================================
 // Sysfs writer with snapshot / restore / dedup
@@ -1426,26 +1426,17 @@ void Daemon::statsTick(int64_t now) {
     }
     // external writers: perfhal raising min, thermal lowering max (screen on only)
     if (now >= nextOvCheck_) {
-        nextOvCheck_ = now + (state_ == S_IDLE ? 2000 : 5000);
+        nextOvCheck_ = now + 5000;
         if (screenOn_) {
             for (auto& c : C) {
                 long mn = readLL(c.dir + "/scaling_min_freq", -1), mx = readLL(c.dir + "/scaling_max_freq", -1);
-                bool om = mn > 0 && c.wMin > 0 && mn != c.wMin;
-                bool up = mx > 0 && c.wMax > 0 && mx > c.wMax;   // someone lifted our cap (perfhal/Scene/other module)
-                bool oM = mx > 0 && c.wMax > 0 && mx < c.wMax;   // thermal capping: leave it alone
-                if (om || up) ovMin_++;
+                bool om = mn > 0 && c.wMin > 0 && mn != c.wMin, oM = mx > 0 && c.wMax > 0 && mx < c.wMax;
+                if (om) ovMin_++;
                 if (oM) ovMax_++;
-                if ((om || up || oM) && now - lastOvLog_ > 60000) {
+                if ((om || oM) && now - lastOvLog_ > 60000) {
                     lastOvLog_ = now;
                     LOGI("extern: policy%d min %ld(ours %ld) max %ld(ours %ld) — %s", c.id, mn / 1000, c.wMin / 1000, mx / 1000,
-                         c.wMax / 1000, up ? "cap lifted by another writer" : om ? "min changed by another writer (perfhal?)" : "max capped (thermal?)");
-                }
-                // re-assert our range while idle (launch/touch boosts from others are left alone)
-                if ((om || up) && cfg_.reassertIdle && state_ == S_IDLE) {
-                    std::string pmin = c.dir + "/scaling_min_freq", pmax = c.dir + "/scaling_max_freq";
-                    fs_.write(pmin, std::to_string(std::min(c.wMin, mx > 0 ? mx : c.wMin)), false);
-                    fs_.write(pmax, std::to_string(c.wMax), false);
-                    fs_.write(pmin, std::to_string(c.wMin), false);
+                         c.wMax / 1000, om ? "min raised by another writer (perfhal?)" : "max capped (thermal?)");
                 }
             }
         }
