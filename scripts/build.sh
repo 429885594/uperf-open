@@ -25,6 +25,7 @@ if [ ! -d k/KernelSU-Next/.git ]; then
   git clone https://github.com/KernelSU-Next/KernelSU-Next k/KernelSU-Next
 fi
 git -C k/KernelSU-Next checkout -q "$KSU_REF"
+# 4.19.157 has no strscpy_pad (added in 5.3); KSU's version gate assumes 4.14.222+ has it
 git -C k/KernelSU-Next log -1 --format='KSU-Next %H %cd %s'
 echo "KSU commit count: $(git -C k/KernelSU-Next rev-list --count HEAD)  tag: $(git -C k/KernelSU-Next describe --tags --abbrev=0)"
 # setup.sh equivalent (symlink + Makefile/Kconfig entries)
@@ -33,6 +34,10 @@ ln -sfn ../KernelSU-Next/kernel drivers/kernelsu
 grep -q kernelsu drivers/Makefile || printf '\nobj-$(CONFIG_KSU) += kernelsu/\n' >> drivers/Makefile
 grep -q 'source "drivers/kernelsu/Kconfig"' drivers/Kconfig || sed -i '/endmenu/i\source "drivers/kernelsu/Kconfig"' drivers/Kconfig
 grep -q ksu_handle_sys_reboot kernel/reboot.c || python3 "$HERE/apply_hooks.py" .
+if ! grep -q strscpy_pad include/linux/string.h; then
+  sed -i 's/#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 14, 222)/#if 0 \/* no strscpy_pad in this 4.19 tree *\//' KernelSU-Next/kernel/compat/kernel_compat.h
+  grep -n "no strscpy_pad" KernelSU-Next/kernel/compat/kernel_compat.h
+fi
 echo "::endgroup::"
 
 MK=(make -C "$W/k" O="$W/out" ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- \
@@ -54,7 +59,7 @@ echo "kernelrelease=$REL"; echo "$REL" > "$OUTDIR/kernelrelease.txt"
 echo "::endgroup::"
 
 echo "::group::build"
-rc=0; "${MK[@]}" -j"$(nproc)" Image > "$OUTDIR/build.log" 2>&1 || rc=$?
+rc=0; "${MK[@]}" -k -j"$(nproc)" Image > "$OUTDIR/build.log" 2>&1 || rc=$?
 grep -E "error:|KernelSU|KSU|Hook mode" "$OUTDIR/build.log" | head -200 || true
 if [ $rc != 0 ]; then tail -150 "$OUTDIR/build.log"; exit 1; fi
 echo "::endgroup::"
