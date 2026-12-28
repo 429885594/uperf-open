@@ -44,6 +44,7 @@ cp -f $MODPATH/config/uperf-open.json $USER_DIR/uperf-open.json
 set_perm_recursive $MODPATH 0 0 0755 0644
 set_perm_recursive $MODPATH/bin 0 0 0755 0755 u:object_r:system_file:s0
 set_perm_recursive $MODPATH/script 0 0 0755 0755
+set_perm $MODPATH/system/vendor/etc/perf/perfboostsconfig.xml 0 0 0644 u:object_r:vendor_configs_file:s0
 
 ui_print "- 解析配置并预览各模式频率表 (floor-ceil, MHz):"
 $MODPATH/bin/uperf-open --check -c $MODPATH/config/uperf-open.json 2>&1 | grep -E "^(balance|config OK)" | while read l; do ui_print "  $l"; done
