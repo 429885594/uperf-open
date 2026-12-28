@@ -37,7 +37,7 @@ using namespace uo;
 #ifndef UO_STATS_MS
 #define UO_STATS_MS 600000
 #endif
-static const char* kVersion = "0.2.0";
+static const char* kVersion = "0.2.1";
 
 // ============================================================================
 // Sysfs writer with snapshot / restore / dedup
@@ -1271,6 +1271,7 @@ void Daemon::onTouch(const TouchEvent& e, int64_t now) {
             if (now - lastTopScan_ > 5000 && !topPids_.empty()) topRescanAt_[0] = now + 50;
             break;
         case TouchEvent::Move:
+            if (moved_) return;  // v0.2.1: only the first move re-evaluates; later moves follow the normal sample clock
             moved_ = true;
             LOGD("touch: swipe");
             break;
@@ -1391,14 +1392,53 @@ void Daemon::pollScreen(int64_t now) {
 
 // ---------------------------------------------------------------------------
 
+static std::vector<std::pair<long, long long>> readUidTis(const std::string& dir);
 std::vector<std::pair<long, long long>> Daemon::readTis(const std::string& dir) {
     std::vector<std::pair<long, long long>> v;
     std::string t;
-    if (!readFile(dir + "/stats/time_in_state", t)) return v;
+    if (!readFile(dir + "/stats/time_in_state", t)) return readUidTis(dir);
     for (auto& ln : split(t, "\n")) {
         auto f = split(ln);
         if (f.size() >= 2) v.push_back({atol(f[0].c_str()), atoll(f[1].c_str())});
     }
+    return v;
+}
+
+// v0.2.1: kernels without cpufreq stats (pstar) -> sum busy time per freq from
+// /proc/uid_time_in_state. Header lists every policy's OPPs in order; a drop in
+// frequency starts the next policy. Values are busy ticks, not residency.
+static std::vector<std::pair<long, long long>> readUidTis(const std::string& dir) {
+    std::vector<std::pair<long, long long>> v;
+    std::string t;
+    if (!readFile(PROC("/proc/uid_time_in_state"), t, 1 << 20)) return v;
+    auto lines = split(t, "\n");
+    if (lines.empty()) return v;
+    auto hdr = split(lines[0]);
+    std::vector<int> seg;
+    std::vector<long> fr;
+    int sg = 0;
+    for (size_t i = 1; i < hdr.size(); i++) {
+        long f = atol(hdr[i].c_str());
+        if (!fr.empty() && f < fr.back()) sg++;
+        fr.push_back(f);
+        seg.push_back(sg);
+    }
+    // which segment is this policy? match its cpuinfo_min_freq/first OPP order
+    std::string pn = dir.substr(dir.rfind('/') + 1);
+    int want = -1;
+    {
+        static const char* order[] = {"policy0", "policy4", "policy7"};
+        for (int i = 0; i < 3; i++)
+            if (pn == order[i]) want = i;
+    }
+    if (want < 0) return v;
+    std::vector<long long> sum(fr.size(), 0);
+    for (size_t l = 1; l < lines.size(); l++) {
+        auto f = split(lines[l]);
+        for (size_t i = 1; i < f.size() && i - 1 < sum.size(); i++) sum[i - 1] += atoll(f[i].c_str());
+    }
+    for (size_t i = 0; i < fr.size(); i++)
+        if (seg[i] == want) v.push_back({fr[i], sum[i]});
     return v;
 }
 

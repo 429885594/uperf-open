@@ -4,7 +4,7 @@ SKIPUNZIP=0
 USER_DIR=/sdcard/Android/yc/uperf-open
 
 ui_print ""
-ui_print "* Uperf Open v0.1.0  (GPL-3.0)"
+ui_print "* Uperf Open v0.2.1  (GPL-3.0)"
 ui_print "* 开源用户态性能控制器 — SD870 / moto edge s pro"
 ui_print ""
 
