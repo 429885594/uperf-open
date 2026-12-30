@@ -37,7 +37,7 @@ using namespace uo;
 #ifndef UO_STATS_MS
 #define UO_STATS_MS 600000
 #endif
-static const char* kVersion = "0.2.1";
+static const char* kVersion = "0.2.2";
 
 // ============================================================================
 // Sysfs writer with snapshot / restore / dedup
@@ -914,6 +914,7 @@ private:
     int64_t topPendingAt_ = -1, topSecondAt_ = -1;
     std::unordered_map<int, std::string> cmdCache_;
     int64_t topRescanAt_[2] = {-1, -1};
+    int64_t lastTouchWake_ = 0;
     int64_t lastTopScan_ = 0;
     int64_t nextPinnedScan_ = 0;
 
@@ -1665,6 +1666,16 @@ int Daemon::run() {
             if (t >= 0) next = std::min(next, t);
         if (args_.runFor > 0) next = std::min<int64_t>(next, startedAt_ + args_.runFor * 1000LL);
         int timeout = (int)std::max<int64_t>(0, std::min<int64_t>(next - now, 60000));
+        // v0.2.2: while a finger is dragging, let move frames pile up in the evdev
+        // buffer and read them in one go (kernel timestamps keep velocity exact)
+        if (fingerDown_ && moved_ && lastTouchWake_ > 0 && timeout > 0) {
+            int64_t gap = now - lastTouchWake_;
+            if (gap >= 0 && gap < 16) {
+                int w = (int)std::min<int64_t>(16 - gap, timeout);
+                usleep(w * 1000);
+                timeout = std::max(0, timeout - w);
+            }
+        }
         int n = epoll_wait(ep_, evs, 16, timeout);
         now = nowMs();
         for (int i = 0; i < n; i++) {
@@ -1711,6 +1722,7 @@ int Daemon::run() {
                     continue;
                 }
                 std::vector<TouchEvent> out;
+                lastTouchWake_ = now;
                 touch_.read(touch_.devs[tag - 100], now, out);
                 for (auto& e : out) onTouch(e, now);
             }
