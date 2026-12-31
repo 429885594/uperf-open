@@ -37,7 +37,7 @@ using namespace uo;
 #ifndef UO_STATS_MS
 #define UO_STATS_MS 600000
 #endif
-static const char* kVersion = "0.2.2";
+static const char* kVersion = "0.2.3";
 
 // ============================================================================
 // Sysfs writer with snapshot / restore / dedup
@@ -248,7 +248,7 @@ class LoadSampler {
 public:
     bool sample() {
         std::string s;
-        if (!readFile(PROC("/proc/stat"), s, 16384)) return false;
+        if (!readFileHot(PROC("/proc/stat"), s, 16384)) return false;
         const char* p = s.c_str();
         std::fill(util_.begin(), util_.end(), 0.0);
         while (*p) {
@@ -326,7 +326,7 @@ public:
             }
             usum[i] = us;
             umaxv[i] = umax;
-            long cur = readLL(c.dir + "/scaling_cur_freq", c.lastCap);
+            long cur = readLLHot(c.dir + "/scaling_cur_freq", c.lastCap);
             if (cur <= 0) cur = c.lastCap;
             sysLoad += c.model.efficiency * us * (cur / 1e6);
 
@@ -1112,10 +1112,10 @@ void Daemon::sampleRender(int64_t now) {
     unsigned long long ns = 0;
     std::string s;
     if (!sfUseStat_) {
-        if (!readFile(base + "/schedstat", s, 256)) { findSf(); return; }
+        if (!readFileHot(base + "/schedstat", s, 256)) { findSf(); return; }
         ns = strtoull(s.c_str(), nullptr, 10);
     } else {
-        if (!readFile(base + "/stat", s, 1024)) { findSf(); return; }
+        if (!readFileHot(base + "/stat", s, 1024)) { findSf(); return; }
         auto rp = s.rfind(')');
         auto f = split(rp == std::string::npos ? s : s.substr(rp + 2));
         if (f.size() > 13) ns = (strtoull(f[11].c_str(), nullptr, 10) + strtoull(f[12].c_str(), nullptr, 10)) * 10000000ULL;
@@ -1379,7 +1379,7 @@ void Daemon::setScreen(bool on, int64_t now) {
 void Daemon::pollScreen(int64_t now) {
     nextScreenPoll_ = now + cfg_.screenPollMs;
     if (blPath_.empty()) return;
-    long long b = readLL(blPath_, -1);
+    long long b = readLLHot(blPath_, -1);
     if (b < 0) return;
     if (b > 0) {
         screenOffSince_ = -1;

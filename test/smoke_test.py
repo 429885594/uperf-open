@@ -112,7 +112,7 @@ def write_stat():
     lines = ["cpu  0 0 0 0 0 0 0 0 0 0"]
     for c in range(8):
         lines.append("cpu%d %s 0 0" % (c, " ".join(map(str, stat[c]))))
-    watomic(T + "/proc/stat", "\n".join(lines) + "\nintr 0\nctxt 0\n")
+    w(T + "/proc/stat", "\n".join(lines) + "\nintr 0\nctxt 0\n")
 
 
 def sim():
@@ -131,10 +131,10 @@ def sim():
             except Exception:
                 continue
             want = int(load[key] * OPP[p][-1] * 1.25)
-            watomic(d + "/scaling_cur_freq", str(max(mn, min(mx, want))))
+            w(d + "/scaling_cur_freq", str(max(mn, min(mx, want))))
         if time.time() < rendering["until"]:
             sf_ns[0] += 2_000_000 // 2  # ~1ms per 10ms tick
-        watomic(f"{T}/proc/700/task/700/schedstat", f"{sf_ns[0]} 0 1\n")
+        w(f"{T}/proc/700/task/700/schedstat", f"{sf_ns[0]} 0 1\n")
         time.sleep(0.01)
 
 

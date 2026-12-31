@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // uperf-open: paths (with test roots), file io, logging, time.
 #pragma once
+#include <unordered_map>
 #include <dirent.h>
 #include <fcntl.h>
 #include <stdarg.h>
@@ -75,6 +76,52 @@ inline bool readFile(const std::string& path, std::string& out, size_t maxLen = 
     }
     close(fd);
     return true;
+}
+// Hot-path read: keeps the fd open and re-reads from offset 0 with pread
+// (sysfs/procfs regenerate on every read at offset 0). Saves open/close,
+// path lookup, SELinux checks and the trailing EOF read on every sample.
+// Falls back to readFile on any error; a stale fd (dead task) is dropped.
+inline bool readFileHot(const std::string& path, std::string& out, size_t maxLen = 16384) {
+    static std::unordered_map<std::string, int> fds;
+    auto it = fds.find(path);
+    int fd;
+    if (it == fds.end()) {
+        fd = open(path.c_str(), O_RDONLY | O_CLOEXEC);
+        if (fd < 0) return false;
+        if (fds.size() < 64) fds.emplace(path, fd);
+    } else fd = it->second;
+    out.clear();
+    char buf[8192];
+    off_t off = 0;
+    bool ok = true;
+    for (;;) {
+        ssize_t n = pread(fd, buf, sizeof(buf), off);
+        if (n < 0) {
+            if (errno == EINTR) continue;
+            ok = false;
+            break;
+        }
+        out.append(buf, n);
+        off += n;
+        if (n < (ssize_t)sizeof(buf) || out.size() >= maxLen) break;
+    }
+    if (!ok || fds.find(path) == fds.end()) {
+        auto f = fds.find(path);
+        if (f != fds.end()) fds.erase(f);
+        close(fd);
+        if (!ok) return readFile(path, out, maxLen);
+    }
+    return true;
+}
+inline long long readLLHot(const std::string& path, long long def = -1) {
+    std::string s;
+    if (!readFileHot(path, s, 256)) return def;
+    s = trim(s);
+    if (s.empty()) return def;
+    char* e = nullptr;
+    long long v = strtoll(s.c_str(), &e, 10);
+    if (e == s.c_str()) return def;
+    return v;
 }
 inline std::string readStr(const std::string& path, const std::string& def = "") {
     std::string s;
